@@ -1,0 +1,10 @@
+.probe/
+bin/
+dist/
+duolink-pair/
+**/duolink-pair/
+.DS_Store
+*.exe
+/duolink
+!cmd/duolink/
+*.pem
