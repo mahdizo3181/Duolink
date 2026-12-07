@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/duolink/duolink/internal/acme"
 	"github.com/duolink/duolink/internal/config"
 	"github.com/duolink/duolink/internal/initpair"
 	"github.com/duolink/duolink/internal/tui"
@@ -52,6 +53,8 @@ func Run(in *bufio.Reader) error {
 		case "6":
 			showCapacity()
 			tui.PressEnter()
+		case "7":
+			tlsCertWizard()
 		case "10", "q", "Q", "exit":
 			tui.Info("Goodbye!")
 			return nil
@@ -81,8 +84,74 @@ func printMenu() {
 	tui.MenuItem(4, "Manage", "users, links, JSON profiles")
 	tui.MenuItem(5, "Connect panel", "attach a local VLESS+XHTTP inbound")
 	tui.MenuItem(6, "Capacity", "CPU, RAM, file limits")
+	tui.MenuItem(7, "TLS cert", "acme.sh · Let's Encrypt for this domain")
 	tui.MenuItem(10, "Exit", "")
 	fmt.Println()
+}
+
+func tlsCertWizard() {
+	tui.Clear()
+	tui.Logo(Version)
+	tui.Rule()
+	fmt.Println()
+	tui.Success("TLS certificate (acme.sh)")
+	tui.Warn("Duolink uses XHTTP + TLS (not Reality). Issue a cert per domain on that server.")
+	fmt.Println()
+	tui.MenuItem(1, "Issue / renew", "standalone port 80, or webroot")
+	tui.MenuItem(2, "List certs", "under /etc/duolink/certs")
+	tui.MenuItem(0, "Back", "")
+	fmt.Println()
+	choice, ok := tui.PromptOrEnd("Select an option: ")
+	if !ok || choice == "0" {
+		return
+	}
+	switch choice {
+	case "1":
+		domain := strings.TrimSpace(tui.Prompt("Domain (A/AAAA → this server): "))
+		if domain == "" {
+			tui.Error("Domain is required.")
+			tui.PressEnter()
+			return
+		}
+		email := strings.TrimSpace(tui.Prompt("Email for expiry notices (optional): "))
+		mode := strings.TrimSpace(tui.Prompt("Mode: standalone / webroot [standalone]: "))
+		if mode == "" {
+			mode = "standalone"
+		}
+		args := []string{"issue", domain}
+		if email != "" {
+			args = append(args, "--email", email)
+		}
+		if strings.EqualFold(mode, "webroot") {
+			root := strings.TrimSpace(tui.Prompt("Webroot path: "))
+			if root == "" {
+				tui.Error("Webroot path is required.")
+				tui.PressEnter()
+				return
+			}
+			args = append(args, "--webroot", root)
+		}
+		fmt.Println()
+		if err := acme.Run(args...); err != nil {
+			tui.Error(err.Error())
+		} else {
+			full, key := acme.CertPaths(domain)
+			fmt.Println()
+			tui.OK("Saved under /etc/duolink/certs/" + domain)
+			tui.Info("fullchain: " + full)
+			tui.Info("privkey:   " + key)
+		}
+		tui.PressEnter()
+	case "2":
+		fmt.Println()
+		if err := acme.Run("list"); err != nil {
+			tui.Error(err.Error())
+		}
+		tui.PressEnter()
+	default:
+		tui.Error("Invalid option.")
+		tui.PressEnter()
+	}
 }
 
 func createPairWizard(in *bufio.Reader) {
@@ -110,10 +179,12 @@ func setupIranScreen() {
 	tui.Success("Setup Iran (upload)")
 	fmt.Println()
 	tui.Info("1. Copy the upload/ folder from Create pair to this server")
-	tui.Info("2. Put duolink next to node-install.sh")
-	tui.Info("3. Install with your Iran domain certificate:")
+	tui.Info("2. Issue TLS cert: menu → 7 TLS cert (XHTTP+TLS, not Reality)")
+	tui.Info("3. Install with that certificate:")
 	fmt.Println()
-	fmt.Println(tui.Color(tui.Slate, "   sudo bash node-install.sh ./upload FULLCHAIN PRIVKEY"))
+	fmt.Println(tui.Color(tui.Slate, "   sudo bash /usr/local/share/duolink/node-install.sh ./upload \\"))
+	fmt.Println(tui.Color(tui.Slate, "     /etc/duolink/certs/UP_DOMAIN/fullchain.pem \\"))
+	fmt.Println(tui.Color(tui.Slate, "     /etc/duolink/certs/UP_DOMAIN/privkey.pem"))
 	fmt.Println()
 	tui.Warn("Users connect to the Iran upload address for the uplink.")
 	tui.Warn("After install: sudo duolink → Manage is mostly on kharej.")
@@ -129,10 +200,12 @@ func setupExitScreen() {
 	tui.Success("Setup kharej (abroad)")
 	fmt.Println()
 	tui.Info("1. Copy the kharej/ (exit/) folder from Create pair to this server")
-	tui.Info("2. Put duolink next to node-install.sh")
-	tui.Info("3. Install with your kharej TLS certificate (download name):")
+	tui.Info("2. Issue TLS cert: menu → 7 TLS cert (XHTTP+TLS, not Reality)")
+	tui.Info("3. Install with that certificate:")
 	fmt.Println()
-	fmt.Println(tui.Color(tui.Slate, "   sudo bash node-install.sh ./exit FULLCHAIN PRIVKEY"))
+	fmt.Println(tui.Color(tui.Slate, "   sudo bash /usr/local/share/duolink/node-install.sh ./exit \\"))
+	fmt.Println(tui.Color(tui.Slate, "     /etc/duolink/certs/DOWN_DOMAIN/fullchain.pem \\"))
+	fmt.Println(tui.Color(tui.Slate, "     /etc/duolink/certs/DOWN_DOMAIN/privkey.pem"))
 	fmt.Println()
 	tui.Warn("Xray core is installed only on kharej.")
 	tui.Warn("Then: sudo duolink → 4) Manage → get user link")

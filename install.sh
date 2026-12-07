@@ -52,12 +52,18 @@ fetch() {
 
 install_files() {
   local bin="$1"
+  local node_install="${2:-}"
+  local acme_sh="${3:-}"
   [[ -x $bin ]] || { err "Binary not executable: $bin"; exit 1; }
   install -d -m 0755 "$LIB_DIR" "$SHARE_DIR"
   install -m 0755 "$bin" "$BIN_PATH"
-  if [[ -f ${2:-} ]]; then
-    install -m 0755 "$2" "$SHARE_DIR/node-install.sh"
+  if [[ -n $node_install && -f $node_install ]]; then
+    install -m 0755 "$node_install" "$SHARE_DIR/node-install.sh"
     ln -sfn "$SHARE_DIR/node-install.sh" "$LIB_DIR/node-install.sh"
+  fi
+  if [[ -n $acme_sh && -f $acme_sh ]]; then
+    install -m 0755 "$acme_sh" "$SHARE_DIR/duolink-acme.sh"
+    ln -sfn "$SHARE_DIR/duolink-acme.sh" "$LIB_DIR/duolink-acme.sh"
   fi
   ok "Installed $BIN_PATH"
   "$BIN_PATH" version >/dev/null
@@ -100,9 +106,10 @@ try_release() {
   bin=$(find "$tmpdir" -type f -name duolink | head -1)
   [[ -n $bin ]] || { err "Archive has no duolink binary."; return 1; }
   chmod +x "$bin"
-  local nis
+  local nis acme
   nis=$(find "$tmpdir" -type f -name node-install.sh | head -1 || true)
-  install_files "$bin" "${nis:-}"
+  acme=$(find "$tmpdir" -type f -name duolink-acme.sh | head -1 || true)
+  install_files "$bin" "${nis:-}" "${acme:-}"
   return 0
 }
 
@@ -118,7 +125,7 @@ try_source() {
   git clone --depth 1 "https://github.com/${REPO}.git" "$src"
   (cd "$src" && GOPROXY="${GOPROXY:-https://proxy.golang.org,direct}" GOSUMDB="${GOSUMDB:-sum.golang.org}" go build -trimpath -ldflags='-s -w' -o "$tmpdir/duolink" ./cmd/duolink)
   chmod +x "$tmpdir/duolink"
-  install_files "$tmpdir/duolink" "$src/node-install.sh"
+  install_files "$tmpdir/duolink" "$src/node-install.sh" "$src/duolink-acme.sh"
 }
 
 info "Duolink installer · arch=${ARCH}"
@@ -127,7 +134,9 @@ if ! try_release; then
 fi
 
 ok "Ready. Menu: sudo duolink"
+echo -e "${AMBER}XHTTP + TLS${NC} only (not Reality). Issue certs: menu → 7 TLS cert, or: sudo duolink cert issue DOMAIN"
 echo -e "${AMBER}node-install.sh${NC} → ${SHARE_DIR}/node-install.sh (for Iran / kharej pair install)"
+echo -e "${AMBER}duolink-acme.sh${NC} → ${SHARE_DIR}/duolink-acme.sh"
 
 if [[ -t 0 && -t 1 ]]; then
   info "Opening menu…"

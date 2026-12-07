@@ -12,6 +12,7 @@ for arch in amd64 arm64; do
   GOOS=linux GOARCH="$arch" go build -trimpath -ldflags="-s -w -X github.com/duolink/duolink/internal/menu.Version=${ver#v}" \
     -o "$dir/duolink" "$root/cmd/duolink"
   cp "$root/node-install.sh" "$dir/"
+  cp "$root/duolink-acme.sh" "$dir/"
   cp "$root/README.md" "$dir/" 2>/dev/null || true
   tar -C "$out" -czf "$out/duolink_linux_${arch}.tar.gz" "duolink_linux_${arch}"
   rm -rf "$dir"

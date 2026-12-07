@@ -16,10 +16,15 @@
 کلاینت ◀─دانلود──────────────────────────────── سرور خارج
 </pre>
 
+## پروتکل
+
+فقط **VLESS + XHTTP + TLS** (گواهی واقعی). Reality پشتیبانی نمی‌شود.
+
 ## پیش‌نیازها
 
 - لینوکس با systemd
-- دامنه و گواهی TLS برای هر گره
+- دامنه و گواهی TLS برای هر گره (منو → ۷ TLS cert با acme.sh، یا certbot)
+- برای صدور گواهی standalone: پورت ۸۰ موقتاً باز باشد
 - پورت ۴۴۳ (یا پورت انتخابی) و پورت لینک خصوصی بین دو سرور
 
 ## نصب در ۳ گام
@@ -45,15 +50,25 @@
 - `duolink-pair/exit/` → سرور خارج
 - `duolink-pair/upload/` → سرور ایران
 
+### ۲٫۵) گواهی TLS (acme.sh)
+
+<pre dir="ltr" style="text-align:left"><code>sudo duolink cert issue up.example.com --email you@example.com
+sudo duolink cert issue down.example.com --email you@example.com
+</code></pre>
+
+فایل‌ها: `/etc/duolink/certs/DOMAIN/fullchain.pem` و `privkey.pem`
+
 ### ۳) نصب روی هر سرور
 
-باینری `duolink` را کنار `node-install.sh` بگذارید:
-
 <pre dir="ltr" style="text-align:left"><code># خارج
-sudo bash node-install.sh ./exit /etc/letsencrypt/live/TLS_NAME/fullchain.pem /etc/letsencrypt/live/TLS_NAME/privkey.pem
+sudo bash /usr/local/share/duolink/node-install.sh ./exit \
+  /etc/duolink/certs/down.example.com/fullchain.pem \
+  /etc/duolink/certs/down.example.com/privkey.pem
 
 # ایران
-sudo bash node-install.sh ./upload /etc/letsencrypt/live/UP_NAME/fullchain.pem /etc/letsencrypt/live/UP_NAME/privkey.pem
+sudo bash /usr/local/share/duolink/node-install.sh ./upload \
+  /etc/duolink/certs/up.example.com/fullchain.pem \
+  /etc/duolink/certs/up.example.com/privkey.pem
 </code></pre>
 
 <pre dir="ltr" style="text-align:left"><code>sudo duolink status

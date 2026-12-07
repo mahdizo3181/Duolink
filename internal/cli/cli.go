@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/duolink/duolink/internal/acme"
 	"github.com/duolink/duolink/internal/config"
 	"github.com/duolink/duolink/internal/initpair"
 	"github.com/duolink/duolink/internal/menu"
@@ -40,6 +41,8 @@ func Main(args []string) int {
 		err = menu.PrintStatus(os.Stdout)
 	case "capacity":
 		err = menu.PrintCapacity(os.Stdout)
+	case "cert":
+		err = runCert(rest)
 	case "serve":
 		err = serve.Run()
 	case "user":
@@ -66,8 +69,10 @@ func Main(args []string) int {
 
 func printHelp() {
 	fmt.Println("Duolink " + menu.Version)
+	fmt.Println("  XHTTP + TLS only (not Reality). Use cert for Let's Encrypt via acme.sh.")
 	fmt.Println("  init [--upload host:port --download host:port --download-name name --backhaul host:port --out DIR]")
 	fmt.Println("  menu | capacity | status | serve")
+	fmt.Println("  cert issue DOMAIN [--email E] [--webroot DIR] | cert list | cert path DOMAIN")
 	fmt.Println("  panel add /connect/NAME TARGET (use - on upload)")
 	fmt.Println("  user list | user add NAME | user remove NAME | user link NAME | user json NAME")
 	fmt.Println("  fixture [-listen addr] | bench -target https://host/sample [-parallel 4 -mib 16]")
@@ -158,6 +163,13 @@ func runUser(args []string) error {
 	default:
 		return fmt.Errorf("unknown user subcommand")
 	}
+}
+
+func runCert(args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("cert issue DOMAIN | cert list | cert path DOMAIN")
+	}
+	return acme.Run(args...)
 }
 
 func runPanel(args []string) error {
